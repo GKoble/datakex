@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d32f2f">
+<title>dataKex Shasses</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"><button id="back" class="ib" hidden aria-label="Retour">‹</button><h1 id="title">Shasses</h1><button id="syncBtn" class="ib" aria-label="Synchronisation">⟳</button></header>
+<div id="bar" hidden></div>
+<main id="view"></main>
+<div id="toast" hidden></div>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script async defer src="https://accounts.google.com/gsi/client" onload="gisReady()"></script>
+</body>
+</html>
