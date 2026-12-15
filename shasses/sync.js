@@ -1,7 +1,8 @@
 // dataKex — synchronisation des shasses par Google Drive (dossier caché appDataFolder)
 // Fichier partagé entre dataKex PC et dataKex Shasses (téléphone).
 // Format du fichier Drive : { v:1, t, profs:{uid:{n,g}}, hunts:[{...shasse, mt}], del:{id:t} }
-// Fusion : pour chaque shasse, la version modifiée le plus récemment (mt) gagne ; une suppression gagne si elle est plus récente.
+// Fusion : pour chaque shasse, la version modifiée le plus récemment (mt) gagne ; une suppression gagne toujours,
+// sauf si la shasse a été restaurée depuis la corbeille du PC après la suppression (rv).
 const KSync = (() => {
   const FILE = 'hunts.json', API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
   const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -33,17 +34,28 @@ const KSync = (() => {
     for (const [k, t] of Object.entries(b.del || {})) if (!(del[k] >= t)) del[k] = t;
     const m = {};
     for (const h of [...(a.hunts || []), ...(b.hunts || [])]) { if (!h || !h.id) continue; const o = m[h.id]; if (!o || (h.mt || 0) > (o.mt || 0)) m[h.id] = h; }
-    const hunts = Object.values(m).filter(h => !(del[h.id] >= (h.mt || 0)));
+    // 5.5.1: a deletion always wins over edits; only a hunt restored from the PC trash afterwards (rv) comes back
+    const hunts = Object.values(m).filter(h => !(del[h.id] >= (h.rv || 0)));
     for (const h of hunts) delete del[h.id];
     const lim = Date.now() - 180 * 864e5; for (const k in del) if (del[k] < lim) delete del[k];
     return { hunts, del };
   }
-  const key = d => JSON.stringify([[...(d.hunts || [])].sort((x, y) => x.id < y.id ? -1 : 1), Object.entries(d.del || {}).sort(), d.profs || {}]);
-  // local : { hunts, del, profs? } (profs fourni seulement par le PC). Renvoie le contenu fusionné.
+  // listes de souhaits (5.10.2) : la structure (wish) vient seulement du PC ; la progression (wp) est fusionnée case par case,
+  // { idListe: { clé d'élément: [obtenu 0/1, quantité obtenue, t] } }, la modification la plus récente (t) gagne
+  function mergeWp(a, b, wish) {
+    const out = {};
+    for (const src of [a || {}, b || {}]) for (const [l, m] of Object.entries(src)) { const o = out[l] ||= {};
+      for (const [k, v] of Object.entries(m || {})) if (Array.isArray(v) && (!o[k] || (v[2] || 0) > (o[k][2] || 0))) o[k] = v; }
+    if (wish) for (const l of Object.keys(out)) if (!wish.some(w => w.id === l)) delete out[l];
+    return out;
+  }
+  const key = d => JSON.stringify([[...(d.hunts || [])].sort((x, y) => x.id < y.id ? -1 : 1), Object.entries(d.del || {}).sort(), d.profs || {}, d.wish || [], d.wp || {}]);
+  // local : { hunts, del, profs?, wish?, wp? } (profs et wish fournis seulement par le PC). Renvoie le contenu fusionné.
   async function sync(tok, local) {
     const { id, data } = await pull(tok);
     const r = merge(local, data || {});
-    const out = { v: 1, t: Date.now(), profs: local.profs || (data && data.profs) || {}, hunts: r.hunts, del: r.del };
+    const wish = local.wish || (data && data.wish) || [];
+    const out = { v: 1, t: Date.now(), profs: local.profs || (data && data.profs) || {}, hunts: r.hunts, del: r.del, wish, wp: mergeWp(local.wp, data && data.wp, wish) };
     if (!data || key(out) !== key(data)) await push(tok, id, out);
     return out;
   }

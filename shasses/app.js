@@ -1,4 +1,4 @@
-// dataKex Shasses — appli téléphone (données des shasses uniquement, synchro Google Drive)
+// dataKex Shasses — appli téléphone (shasses et listes de souhaits, synchro Google Drive)
 const CLIENT_ID = '1016441356356-kt88c1miei006n36kb78rika564jtdpp.apps.googleusercontent.com';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,7 +9,7 @@ const unitN = (n, u) => n < 2 ? u.replace(/s$/, '') : u;
 
 // ---------------------------------------------------------------- état local
 const SK = 'dk-shasses';
-let st = { hunts: [], del: {}, profs: {}, last: 0, tok: '', exp: 0, was: false };
+let st = { hunts: [], del: {}, profs: {}, wish: [], wp: {}, last: 0, tok: '', exp: 0, was: false };
 try { st = { ...st, ...JSON.parse(localStorage.getItem(SK) || '{}') }; } catch (e) { }
 const persist = () => { try { localStorage.setItem(SK, JSON.stringify(st)); } catch (e) { } };
 const touch = h => { h.mt = Date.now(); persist(); queueSync(); };
@@ -77,7 +77,7 @@ function huntSet(h, v, kind) {
 }
 
 // ---------------------------------------------------------------- interface
-let cur = null, screen = 'list';
+let cur = null, screen = 'list', tab = 'hunts';
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 function dlg(title, body, okTxt, read) {
   return new Promise(res => {
@@ -89,8 +89,9 @@ function dlg(title, body, okTxt, read) {
 }
 const confirmDlg = (title, text, ok) => dlg(title, `<p>${esc(text)}</p>`, ok);
 function go(s, id) { screen = s; cur = id ?? cur; if (s !== 'hunt') releaseWake(); render(); window.scrollTo(0, 0); }
-window.onpopstate = () => { if (screen !== 'list') { screen = 'list'; render(); } };
-function setTop(t, back) { $('#title').textContent = t; $('#back').hidden = !back; }
+window.onpopstate = () => { const home = tab === 'lists' ? 'lists' : 'list'; if (screen !== home) { screen = home; render(); } };
+function setTop(t, back) { $('#title').textContent = t; $('#back').hidden = !back; $('#tabs').hidden = !!back; $$('#tabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); }
+$$('#tabs [data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; go(tab === 'lists' ? 'lists' : 'list'); });
 $('#back').onclick = () => history.back();
 function pushNav() { history.pushState({}, ''); }
 
@@ -98,6 +99,8 @@ function render() {
   if (!D) return;
   if (screen === 'hunt' && st.hunts.find(h => h.id === cur)) return renderHunt();
   if (screen === 'new') return renderNew();
+  if (screen === 'wl' && st.wish.find(w => w.id === cur)) return renderWish();
+  if (screen === 'lists' || (screen === 'wl' && tab === 'lists')) { screen = 'lists'; return renderLists(); }
   screen = 'list'; renderList();
 }
 function renderList() {
@@ -153,6 +156,34 @@ function renderHunt() {
     if (!await confirmDlg('Supprimer la shasse', `Supprimer la shasse de ${huntTitle(h)} ? Sur le PC, elle restera récupérable dans Réglages › Éléments enregistrés.`, 'Supprimer')) return;
     st.hunts = st.hunts.filter(x => x !== h); st.del[h.id] = Date.now(); persist(); queueSync(); history.back();
   };
+}
+// ---------------------------------------------------------------- listes de souhaits (créées sur le PC ; ici on coche seulement)
+const KIND = { p: 'Pokémon', i: 'Objet', m: 'Attaque', a: 'Talent' };
+const wiKeys = w => { const c = {}; return w.items.map(e => { const b = e.k + ':' + e.id; c[b] = (c[b] || 0) + 1; return b + '#' + c[b]; }); };
+const wiVal = (w, k) => (st.wp[w.id] || {})[k] || [0, 0, 0];
+const wiGot = (e, v) => e.q > 1 ? v[1] >= e.q : !!v[0];
+function renderLists() {
+  setTop('Listes de souhaits', false);
+  const item = w => { const ks = wiKeys(w), done = w.items.filter((e, i) => wiGot(e, wiVal(w, ks[i]))).length;
+    return `<div class="item ${w.items.length && done === w.items.length ? 'done' : ''}" data-w="${w.id}"><div class="t"><b>${esc(w.name)}</b><small>${esc([GM[w.game]?.n, profName(w.prof)].filter(Boolean).join(' · '))}</small></div><div class="n">${done}<small> / ${w.items.length}</small></div></div>`; };
+  $('#view').innerHTML = st.wish.length ? st.wish.map(item).join('') + '<div class="small">Les listes se créent et se modifient dans dataKex sur PC.</div>'
+    : `<div class="empty">${st.was ? 'Aucune liste de souhaits. Crée-les dans dataKex sur PC.' : 'Connecte-toi à Google Drive pour récupérer les listes de souhaits de dataKex.'}</div>`;
+  $$('[data-w]').forEach(x => x.onclick = () => { pushNav(); go('wl', x.dataset.w); });
+}
+function renderWish() {
+  const w = st.wish.find(x => x.id === cur), ks = wiKeys(w);
+  setTop(w.name, true);
+  const rows = w.items.map((e, i) => { const v = wiVal(w, ks[i]), got = wiGot(e, v);
+    const name = e.k === 'm' ? `<span class="wmv" style="--c:${esc(e.c || '#888')}">${esc(e.n)}</span>` : `<b>${esc(e.n)}</b>`;
+    const ctl = e.q > 1 ? `<div class="wq"><button class="btn" data-dec="${i}" ${v[1] <= 0 ? 'disabled' : ''}>−</button><span>${v[1]} / ${e.q}</span><button class="btn" data-inc="${i}" ${v[1] >= e.q ? 'disabled' : ''}>+</button></div>`
+      : `<input type="checkbox" class="wck" data-ck="${i}" ${got ? 'checked' : ''}>`;
+    return `<div class="witem ${got ? 'got' : ''}"><div class="t">${name}<small>${esc(KIND[e.k] || '')}</small></div>${ctl}</div>`; }).join('');
+  $('#view').innerHTML = `<div class="info">${esc([GM[w.game]?.n, profName(w.prof)].filter(Boolean).join(' · '))}</div>${rows || '<div class="empty">Liste vide.</div>'}
+    <div class="small">Ici, tu peux seulement cocher les éléments obtenus ou indiquer la quantité obtenue. Le reste se modifie dans dataKex sur PC.</div>`;
+  const set = (i, g, n) => { (st.wp[w.id] ||= {})[ks[i]] = [g ? 1 : 0, n, Date.now()]; persist(); queueSync(); renderWish(); };
+  $$('[data-ck]').forEach(c => c.onchange = () => { const i = +c.dataset.ck; set(i, c.checked, c.checked ? 1 : 0); });
+  $$('[data-inc]').forEach(b => b.onclick = () => { const i = +b.dataset.inc, e = w.items[i], n = Math.min(e.q, wiVal(w, ks[i])[1] + 1); set(i, n >= e.q, n); });
+  $$('[data-dec]').forEach(b => b.onclick = () => { const i = +b.dataset.dec, e = w.items[i], n = Math.max(0, wiVal(w, ks[i])[1] - 1); set(i, n >= e.q, n); });
 }
 function renderNew() {
   setTop('Nouvelle shasse', true);
@@ -215,13 +246,17 @@ async function syncNow() {
   if (syncing) { again = true; return; }
   syncing = true; $('#syncBtn').classList.add('spin');
   try {
-    const before = JSON.stringify(st.hunts);
-    const out = await KSync.sync(st.tok, { hunts: st.hunts, del: st.del });
+    const before = JSON.stringify([st.hunts, st.wish, st.wp]);
+    const sentWp = JSON.stringify(st.wp);
+    const out = await KSync.sync(st.tok, { hunts: st.hunts, del: st.del, wp: st.wp });
     // ne pas écraser une modification faite pendant la synchro
     const local = Object.fromEntries(st.hunts.map(h => [h.id, h]));
     st.hunts = out.hunts.map(h => local[h.id] && (local[h.id].mt || 0) > (h.mt || 0) ? local[h.id] : h);
-    st.del = out.del; st.profs = out.profs || st.profs; st.last = Date.now(); persist();
-    if (JSON.stringify(st.hunts) !== before && !$('.dlg') && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) render();
+    st.del = out.del; st.profs = out.profs || st.profs; st.wish = out.wish || [];
+    // progression des listes : garder une case modifiée ici pendant la synchro
+    const wp = out.wp || {}; if (JSON.stringify(st.wp) !== sentWp) for (const [l, m] of Object.entries(st.wp)) for (const [k, v] of Object.entries(m)) { const o = (wp[l] ||= {}); if (!o[k] || v[2] > o[k][2]) o[k] = v; }
+    st.wp = wp; st.last = Date.now(); persist();
+    if (JSON.stringify([st.hunts, st.wish, st.wp]) !== before && !$('.dlg') && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) render();
   } catch (e) {
     if (e.auth) { st.tok = ''; st.exp = 0; persist(); }
     else if (navigator.onLine) toast('Synchro impossible pour le moment');
@@ -230,7 +265,7 @@ async function syncNow() {
 $('#syncBtn').onclick = () => tokOk() ? syncNow().then(() => toast('Synchronisé')) : login();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncNow(); if (screen === 'hunt') wake(); } });
 window.addEventListener('online', syncNow);
-setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 30000);
 
 // ---------------------------------------------------------------- démarrage
 (async () => {
