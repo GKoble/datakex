@@ -158,7 +158,7 @@ function renderHunt() {
   };
 }
 // ---------------------------------------------------------------- listes de souhaits (créées sur le PC ; ici on coche seulement)
-const KIND = { p: 'Pokémon', i: 'Objet', m: 'Attaque', a: 'Talent' };
+const KIND = { p: 'Pokémon', i: 'Objet', m: 'Attaque', a: 'Talent', t: 'Texte' };
 const wiKeys = w => { const c = {}; return w.items.map(e => { const b = e.k + ':' + e.id; c[b] = (c[b] || 0) + 1; return b + '#' + c[b]; }); };
 const wiVal = (w, k) => (st.wp[w.id] || {})[k] || [0, 0, 0];
 const wiGot = (e, v) => e.q > 1 ? v[1] >= e.q : !!v[0];
