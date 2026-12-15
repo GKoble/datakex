@@ -2,17 +2,22 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dataKex</title>
-<style>
-body{font-family:system-ui,sans-serif;max-width:720px;margin:3rem auto;padding:0 1.2rem;line-height:1.6;color:#222}
-h1{color:#d32f2f}a{color:#d32f2f}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d32f2f">
+<title>dataKex Shasses</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>dataKex</h1>
-<p>dataKex est un logiciel personnel de consultation de données Pokémon et de suivi de chasses aux Pokémon chromatiques, pour Windows et Android.</p>
-<p>La synchronisation entre le PC et le téléphone passe par le compte Google Drive de l'utilisateur, dans un dossier réservé à l'application et invisible dans Drive.</p>
-<p><a href="confidentialite.html">Règles de confidentialité</a></p>
+<header id="top"><button id="back" class="ib" hidden aria-label="Retour">‹</button><h1 id="title">Shasses</h1><button id="syncBtn" class="ib" aria-label="Synchronisation">⟳</button></header>
+<nav id="tabs"><button data-t="hunts" class="on">Shasses</button><button data-t="lists">Listes de souhaits</button></nav>
+<div id="bar" hidden></div>
+<main id="view"></main>
+<div id="toast" hidden></div>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script async defer src="https://accounts.google.com/gsi/client" onload="gisReady()"></script>
 </body>
 </html>
