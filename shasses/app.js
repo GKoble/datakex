@@ -177,7 +177,7 @@ function renderWish() {
     const name = e.k === 'm' ? `<span class="wmv" style="--c:${esc(e.c || '#888')}">${esc(e.n)}</span>` : `<b>${esc(e.n)}</b>`;
     const ctl = e.q > 1 ? `<div class="wq"><button class="btn" data-dec="${i}" ${v[1] <= 0 ? 'disabled' : ''}>−</button><span>${v[1]} / ${e.q}</span><button class="btn" data-inc="${i}" ${v[1] >= e.q ? 'disabled' : ''}>+</button></div>`
       : `<input type="checkbox" class="wck" data-ck="${i}" ${got ? 'checked' : ''}>`;
-    return `<div class="witem ${got ? 'got' : ''}"><div class="t">${name}<small>${esc(KIND[e.k] || '')}</small></div>${ctl}</div>`; }).join('');
+    return `<div class="witem ${got ? 'got' : ''} ${e.s ? 'sub' : ''}"><div class="t">${name}<small>${esc(KIND[e.k] || '')}</small></div>${ctl}</div>`; }).join('');
   $('#view').innerHTML = `<div class="info">${esc([GM[w.game]?.n, profName(w.prof)].filter(Boolean).join(' · '))}</div>${rows || '<div class="empty">Liste vide.</div>'}
     <div class="small">Ici, tu peux seulement cocher les éléments obtenus ou indiquer la quantité obtenue. Le reste se modifie dans dataKex sur PC.</div>`;
   const set = (i, g, n) => { (st.wp[w.id] ||= {})[ks[i]] = [g ? 1 : 0, n, Date.now()]; persist(); queueSync(); renderWish(); };

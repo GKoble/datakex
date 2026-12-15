@@ -63,3 +63,4 @@ label.f{display:block;margin:.7rem 0;font-size:.9rem;color:var(--mu)}label.f>*{m
 .wq{display:flex;align-items:center;gap:.4rem;flex:none}
 .wq .btn{width:2.4rem;height:2.4rem;padding:0;font-size:1.3rem}
 .wq span{min-width:3.6rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.witem.sub{margin-left:1.6rem}
